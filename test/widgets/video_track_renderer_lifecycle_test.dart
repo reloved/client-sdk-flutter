@@ -390,4 +390,45 @@ void main() {
     expect(renderer.srcObject, isNull);
     await tester.pump(const Duration(milliseconds: 100));
   });
+
+  testWidgets('a cached renderer shared by two views keeps its stream until the last one unmounts', (tester) async {
+    final track = _Track(_Stream());
+    final cached = _Renderer()..initialized.complete();
+    Widget views({required bool mini, required bool full}) => WidgetsApp(
+      color: Color(0xff000000),
+      builder: (context, child) => Column(
+        children: [
+          if (mini)
+            SizedBox(
+              key: const ValueKey('mini'),
+              width: 50,
+              height: 50,
+              child: VideoTrackRenderer(track, cachedRenderer: cached, autoDisposeRenderer: false),
+            ),
+          if (full)
+            SizedBox(
+              key: const ValueKey('full'),
+              width: 100,
+              height: 100,
+              child: VideoTrackRenderer(track, cachedRenderer: cached, autoDisposeRenderer: false),
+            ),
+        ],
+      ),
+    );
+    Future<void> show({required bool mini, required bool full}) async {
+      await tester.pumpWidget(views(mini: mini, full: full));
+      await tester.runAsync(() async => await Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+    }
+
+    // The full-screen view attaches before the mini-player it replaces unmounts.
+    await show(mini: true, full: false);
+    await show(mini: true, full: true);
+    await show(mini: false, full: true);
+    expect(cached.srcObject, same(track.stream));
+
+    await show(mini: false, full: false);
+    expect(cached.srcObject, isNull);
+    expect(cached.disposeCount, 0);
+  });
 }

@@ -114,6 +114,7 @@ class _NativeVideoTrackRendererState extends State<_NativeVideoTrackRenderer> {
       final cached = widget.cachedRenderer;
       if (cached != null) {
         _renderer = cached;
+        borrowCachedRenderer(cached, this);
       } else {
         final renderer = videoTrackRendererFactory();
         _renderer = renderer;
@@ -158,9 +159,10 @@ class _NativeVideoTrackRendererState extends State<_NativeVideoTrackRenderer> {
     _initializing = null;
     renderer?.onResize = null;
     if (renderer == null) return;
+    final stillBorrowed = !ownsRenderer && returnCachedRenderer(renderer, this);
     if (initializing == null) {
       try {
-        renderer.srcObject = null;
+        if (!stillBorrowed) renderer.srcObject = null;
       } catch (e) {
         logger.warning('Got error detaching renderer: $e');
       }

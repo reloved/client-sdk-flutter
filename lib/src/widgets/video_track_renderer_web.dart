@@ -100,6 +100,7 @@ class _WebVideoTrackRendererState extends State<_WebVideoTrackRenderer> {
       final cached = widget.cachedRenderer;
       if (cached != null) {
         _renderer = cached;
+        borrowCachedRenderer(cached, this);
       } else {
         final renderer = videoTrackRendererFactory();
         _renderer = renderer;
@@ -140,6 +141,7 @@ class _WebVideoTrackRendererState extends State<_WebVideoTrackRenderer> {
     _initializing = null;
     renderer?.onResize = null;
     if (renderer == null) return;
+    final stillBorrowed = !ownsRenderer && returnCachedRenderer(renderer, this);
     final originalVisibility = _originalVisibility;
     _originalVisibility = null;
     if (originalVisibility != null) {
@@ -150,7 +152,7 @@ class _WebVideoTrackRendererState extends State<_WebVideoTrackRenderer> {
     }
     if (initializing == null) {
       try {
-        renderer.srcObject = null;
+        if (!stillBorrowed) renderer.srcObject = null;
       } catch (e) {
         logger.warning('Got error detaching renderer: $e');
       }

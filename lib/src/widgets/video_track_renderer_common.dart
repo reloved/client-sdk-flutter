@@ -57,6 +57,24 @@ rtc.RTCVideoRenderer Function() videoTrackRendererFactory = rtc.RTCVideoRenderer
 
 bool Function(VideoRenderMode)? videoTrackRendererPlatformViewOverride;
 
+// A cachedRenderer belongs to the caller, who may hand the same one to more
+// than one VideoTrackRenderer at a time, as when a mini-player hands over to a
+// full-screen view and unmounts after the new view attached. Each borrower is
+// recorded so only the last one to let go detaches the renderer.
+final _cachedRendererBorrowers = Expando<Set<Object>>('cachedRenderer borrowers');
+
+void borrowCachedRenderer(rtc.VideoRenderer renderer, Object borrower) {
+  (_cachedRendererBorrowers[renderer] ??= {}).add(borrower);
+}
+
+/// Returns whether another VideoTrackRenderer still borrows [renderer].
+bool returnCachedRenderer(rtc.VideoRenderer renderer, Object borrower) {
+  final borrowers = _cachedRendererBorrowers[renderer];
+  if (borrowers == null) return false;
+  borrowers.remove(borrower);
+  return borrowers.isNotEmpty;
+}
+
 bool shouldMirror(VideoTrack track, VideoViewMirrorMode mirrorMode) {
   if (track.source == TrackSource.screenShareVideo) return false;
   if (mirrorMode == VideoViewMirrorMode.mirror) return true;
