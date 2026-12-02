@@ -64,6 +64,7 @@ class LocalVideoTrack extends LocalTrack with VideoTrack {
   num? _currentBitrate;
   num? get currentBitrate => _currentBitrate;
 
+  @internal
   Map<String, VideoSenderStats>? prevStats;
   final Map<String, num> _bitrateFoLayers = {};
 
@@ -72,6 +73,7 @@ class LocalVideoTrack extends LocalTrack with VideoTrack {
 
   DegradationPreference? _degradationPreference;
 
+  @internal
   List<lk_rtc.SubscribedCodec> subscribedCodecs = [];
 
   @override
@@ -158,6 +160,26 @@ class LocalVideoTrack extends LocalTrack with VideoTrack {
           v.values,
           'qualityLimitationResolutionChanges',
         );
+
+        // Read with the tolerant helpers: a throw here stops the stats
+        // monitor for the whole track.
+        vs.qualityLimitationDurations = tryNumMapValFromReport(v.values, 'qualityLimitationDurations');
+        vs.targetBitrate = tryNumValFromReport(v.values, 'targetBitrate');
+        vs.framesEncoded = tryNumValFromReport(v.values, 'framesEncoded');
+        vs.totalEncodeTime = tryNumValFromReport(v.values, 'totalEncodeTime');
+
+        // The transport this layer is sent over, and through it the selected
+        // candidate pair and its local candidate
+        final transportId = tryStringValFromReport(v.values, 'transportId');
+        final transport = stats.firstWhereOrNull((element) => element.id == transportId);
+        final pairId = transport == null ? null : tryStringValFromReport(transport.values, 'selectedCandidatePairId');
+        final pair = stats.firstWhereOrNull((element) => element.id == pairId);
+        if (pair != null) {
+          vs.availableOutgoingBitrate = tryNumValFromReport(pair.values, 'availableOutgoingBitrate');
+          final localId = tryStringValFromReport(pair.values, 'localCandidateId');
+          final local = stats.firstWhereOrNull((element) => element.id == localId);
+          if (local != null) vs.networkType = tryStringValFromReport(local.values, 'networkType');
+        }
 
         // locate the appropriate remote-inbound-rtp item
         final remoteId = getStringValFromReport(v.values, 'remoteId');
@@ -352,6 +374,7 @@ extension LocalVideoTrackExt on LocalVideoTrack {
   /// being applied, for a caller re-asserting a pause the sender lost without
   /// being told. It is narrowed per codec: one with every layer subscribed has
   /// nothing to re-assert, so its sender is left alone.
+  @internal
   Future<List<String>> setPublishingCodecs(
     List<lk_rtc.SubscribedCodec> codecs,
     LocalTrack track, {
@@ -445,6 +468,7 @@ extension LocalVideoTrackExt on LocalVideoTrack {
     }
   }
 
+  @internal
   Future<void> setPublishingLayersForSender(
     rtc.RTCRtpSender sender,
     List<rtc.RTCRtpEncoding> encodings,
